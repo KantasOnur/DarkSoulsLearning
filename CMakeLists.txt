@@ -36,6 +36,6 @@ add_custom_command(TARGET dxgiHook POST_BUILD
 	COMMAND ${CMAKE_COMMAND} -E remove ${DSR_LOCATION}/dxgi.dll
 	COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/bin/dxgiHook.dll ${DSR_LOCATION}
 	COMMAND ${CMAKE_COMMAND} -E copy ${DSR_LOCATION}/dxgiHook.dll ${DSR_LOCATION}/dxgi.dll
-
+	COMMAND start steam://rungameid/570940
 )
 

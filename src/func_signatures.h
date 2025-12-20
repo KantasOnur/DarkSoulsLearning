@@ -25,6 +25,7 @@ namespace DXGIFnPointer
     //    _COM_Outptr_  IDXGISwapChain** ppSwapChain)
     // 
     typedef HRESULT(STDMETHODCALLTYPE* CreateSwapChain)(
+		IDXGIFactory* pFactory,                         // this pointer
         _In_ IUnknown* pDevice,
         _In_ DXGI_SWAP_CHAIN_DESC* pDesc,
         _COM_Outptr_ IDXGISwapChain** ppSwapChain);

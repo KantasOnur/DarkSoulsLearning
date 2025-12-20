@@ -21,8 +21,6 @@ extern "C" HRESULT WINAPI CreateDXGIFactory(REFIID riid, _COM_Outptr_ void** ppF
 HRESULT WINAPI CreateDXGIFactory1(REFIID riid, _COM_Outptr_ void** ppFactory)
 {
 	HMODULE dll = DXGIDLL::getModule();
-	LOG("DXGI DLL Module Address: %p", dll);
-
 	DXGIFnPointer::CreateDXGIFactory1 fn_og = (DXGIFnPointer::CreateDXGIFactory1)GetProcAddress(dll, "CreateDXGIFactory1");
 	return fn_og(riid, ppFactory);
 }
@@ -30,7 +28,6 @@ HRESULT WINAPI CreateDXGIFactory1(REFIID riid, _COM_Outptr_ void** ppFactory)
 HRESULT WINAPI CreateDXGIFactory2(UINT Flags, REFIID riid, _COM_Outptr_ void** ppFactory)
 {
 	HMODULE dll = DXGIDLL::getModule();
-	LOG("DXGI DLL Module Address: %p", dll);
 	DXGIFnPointer::CreateDXGIFactory2 fn_og = (DXGIFnPointer::CreateDXGIFactory2)GetProcAddress(dll, "CreateDXGIFactory2");
 	return fn_og(Flags, riid, ppFactory);
 }
