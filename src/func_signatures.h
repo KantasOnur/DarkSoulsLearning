@@ -15,18 +15,14 @@ namespace DXGIFnPointer
         REFIID riid, 
         _COM_Outptr_ void** ppFactory);
 
-    
-    //HRESULT STDMETHODCALLTYPE CreateSwapChain(
-    //    /* [annotation][in] */
-    //    _In_  IUnknown* pDevice,
-    //    /* [annotation][in] */
-    //    _In_  DXGI_SWAP_CHAIN_DESC* pDesc,
-    //    /* [annotation][out] */
-    //    _COM_Outptr_  IDXGISwapChain** ppSwapChain)
-    // 
-    typedef HRESULT(STDMETHODCALLTYPE* CreateSwapChain)(
+    typedef HRESULT(STDMETHODCALLTYPE *CreateSwapChain)(
 		IDXGIFactory* pFactory,                         // this pointer
         _In_ IUnknown* pDevice,
         _In_ DXGI_SWAP_CHAIN_DESC* pDesc,
         _COM_Outptr_ IDXGISwapChain** ppSwapChain);
+
+    typedef HRESULT (STDMETHODCALLTYPE *Present)(
+        IDXGISwapChain* pSwapChain,
+        UINT SyncInterval,
+        UINT Flags);
 };

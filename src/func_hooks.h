@@ -96,7 +96,6 @@ public:
 	static auto callOriginal(Args&&... args)
 	{
 		T original = MethodHook::spawn().m_original;
-		LOG("calling this %p", original);
 		return original(std::forward<Args>(args)...);
 	}
 
