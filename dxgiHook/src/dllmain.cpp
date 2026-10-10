@@ -4,45 +4,29 @@
 #include "DXGIDLL.h"
 #include "func_signatures.h"
 #include "func_hooks.h"
+#include "Network.h"
+#include <memory>
 
+std::unique_ptr<Network> network;
 
 HRESULT STDMETHODCALLTYPE PresentHook(
     IDXGISwapChain* pSwapChain,
     UINT SyncInterval,
     UINT Flags)
 {
-    if (GetAsyncKeyState(VK_OEM_1) & 0x8000)
+    static bool semicolonWasDown = false;
+    const bool semicolonDown = (GetAsyncKeyState(VK_OEM_1) & 0x8000) != 0;
+    if (semicolonDown && !semicolonWasDown)
     {
-        LOG("Semicolon key pressed! Clearing back buffer.");
-
-        ID3D11Device* device = nullptr;
-        HRESULT hr = pSwapChain->GetDevice(__uuidof(ID3D11Device), reinterpret_cast<void**>(&device));
-        if (FAILED(hr))
-            return MethodHook<DXGIFnPointer::Present>::callOriginal(pSwapChain, SyncInterval, Flags);
-
-        ID3D11DeviceContext* context = nullptr;
-        device->GetImmediateContext(&context);
-
-        ID3D11Texture2D* backBuffer = nullptr;
-        hr = pSwapChain->GetBuffer(0, __uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&backBuffer));
-        if (SUCCEEDED(hr))
-        {
-            ID3D11RenderTargetView* rtv = nullptr;
-            device->CreateRenderTargetView(backBuffer, nullptr, &rtv);
-
-            if (rtv)
-            {
-                FLOAT clearColor[4] = { 0.0f, 1.0f, 0.0f, 1.0f }; // RGBA green
-                context->ClearRenderTargetView(rtv, clearColor);
-                rtv->Release();
-            }
-
-            backBuffer->Release();
-        }
-
-        if (context) context->Release();
-        if (device) device->Release();
+        LOG("Semicolon key pressed");
     }
+    static int framecount = 0;
+    framecount++;
+
+    semicolonWasDown = semicolonDown;
+    char message[128]{};
+    sprintf_s(message, "new frame, frame count: %d", framecount);
+    network->SendAndWaitForAck(message);
 
     return MethodHook<DXGIFnPointer::Present>::callOriginal(pSwapChain, SyncInterval, Flags);
 }
@@ -68,18 +52,28 @@ HRESULT WINAPI CreateDXGIFactoryHook(REFIID riid, _COM_Outptr_ void** ppFactory)
     DXGIFnPointer::CreateDXGIFactory fn_og = (DXGIFnPointer::CreateDXGIFactory)GetProcAddress(dll, "CreateDXGIFactory");
     HRESULT hr = fn_og(riid, ppFactory);
     
-    void** vtable = *reinterpret_cast<void***>(*ppFactory);
-	MethodHook<DXGIFnPointer::CreateSwapChain>::install(CreateSwapChainHook, vtable, 10);
+    static bool first = true;
+    if(first)
+    {
+        void** vtable = *reinterpret_cast<void***>(*ppFactory);
+	    MethodHook<DXGIFnPointer::CreateSwapChain>::install(CreateSwapChainHook, vtable, 10);
+        first = false;
+    }
     return hr;
 }
 
 DWORD WINAPI MainThread(LPVOID lpParam)
 {
+    
 	Log::init();
+    network = std::make_unique<Network>();
+
 	DXGIDLL* dxgi = new DXGIDLL();
 
 	Hook<DXGIFnPointer::CreateDXGIFactory>::install(CreateDXGIFactoryHook);
-    MessageBox(NULL, TEXT("Proxy loaded"), TEXT("Success"), 0);
+
+    network->Start();
+    // MessageBox(NULL, TEXT("Proxy loaded"), TEXT("Success"), 0);
 
     return 0;
 }

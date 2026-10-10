@@ -1,3 +1,10 @@
-build/
-bin/
-lib/
+/out/
+/README.md
+/.vscode/
+/.vs/
+/CMakeUserPresets.json
+/CMakePresets.json
+/DarkSoulsLearning.code-workspace
+*.user
+__pycache__/
+*.pyc
