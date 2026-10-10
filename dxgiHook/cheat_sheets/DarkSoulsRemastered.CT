@@ -18,12 +18,12 @@
           <Description>"xpos"</Description>
           <ShowAsSigned>0</ShowAsSigned>
           <VariableType>Float</VariableType>
-          <Address>DarkSoulsRemastered.exe+1A31768</Address>
+          <Address>DarkSoulsRemastered.exe+1C77E50</Address>
           <Offsets>
-            <Offset>120</Offset>
-            <Offset>80</Offset>
-            <Offset>38</Offset>
+            <Offset>10</Offset>
             <Offset>28</Offset>
+            <Offset>18</Offset>
+            <Offset>68</Offset>
           </Offsets>
         </CheatEntry>
         <CheatEntry>
@@ -71,17 +71,14 @@
           <Description>"xpos"</Description>
           <ShowAsSigned>0</ShowAsSigned>
           <VariableType>Float</VariableType>
-          <Address>DarkSoulsRemastered.exe + 01C7C328</Address>
+          <Address>DarkSoulsRemastered.exe + 1C77E50</Address>
           <Offsets>
             <Offset>10</Offset>
             <Offset>28</Offset>
             <Offset>18</Offset>
-            <Offset>128</Offset>
-            <Offset>DC</Offset>
-            <Offset>80</Offset>
-            <Offset>0</Offset>
-            <Offset>28</Offset>
-            <Offset>38</Offset>
+            <Offset>150</Offset>
+            <Offset>8</Offset>
+            <Offset>4C0</Offset>
           </Offsets>
         </CheatEntry>
         <CheatEntry>
@@ -89,17 +86,14 @@
           <Description>"rotation"</Description>
           <ShowAsSigned>0</ShowAsSigned>
           <VariableType>Float</VariableType>
-          <Address>DarkSoulsRemastered.exe + 01C7C328</Address>
+          <Address>DarkSoulsRemastered.exe +1C77E50</Address>
           <Offsets>
             <Offset>4</Offset>
             <Offset>28</Offset>
             <Offset>18</Offset>
-            <Offset>128</Offset>
-            <Offset>dc</Offset>
-            <Offset>80</Offset>
-            <Offset>0</Offset>
-            <Offset>28</Offset>
-            <Offset>38</Offset>
+            <Offset>150</Offset>
+            <Offset>8</Offset>
+            <Offset>4c0</Offset>
           </Offsets>
         </CheatEntry>
         <CheatEntry>
@@ -107,15 +101,12 @@
           <Description>"health"</Description>
           <ShowAsSigned>0</ShowAsSigned>
           <VariableType>4 Bytes</VariableType>
-          <Address>"DarkSoulsRemastered.exe"+01C7C328</Address>
+          <Address>"DarkSoulsRemastered.exe"+1C77E50</Address>
           <Offsets>
-            <Offset>3E8</Offset>
-            <Offset>128</Offset>
-            <Offset>DC</Offset>
-            <Offset>80</Offset>
-            <Offset>0</Offset>
-            <Offset>28</Offset>
-            <Offset>38</Offset>
+            <Offset>3e8</Offset>
+            <Offset>150</Offset>
+            <Offset>8</Offset>
+            <Offset>4C0</Offset>
           </Offsets>
         </CheatEntry>
         <CheatEntry>
@@ -123,15 +114,14 @@
           <Description>"animation"</Description>
           <ShowAsSigned>0</ShowAsSigned>
           <VariableType>4 Bytes</VariableType>
-          <Address>"DarkSoulsRemastered.exe"+01C7C328</Address>
+          <Address>"DarkSoulsRemastered.exe"+1C77E50</Address>
           <Offsets>
-            <Offset>11d0</Offset>
-            <Offset>128</Offset>
-            <Offset>dc</Offset>
             <Offset>80</Offset>
-            <Offset>0</Offset>
-            <Offset>28</Offset>
-            <Offset>38</Offset>
+            <Offset>48</Offset>
+            <Offset>68</Offset>
+            <Offset>150</Offset>
+            <Offset>8</Offset>
+            <Offset>4c0</Offset>
           </Offsets>
         </CheatEntry>
         <CheatEntry>
