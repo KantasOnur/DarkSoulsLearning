@@ -59,6 +59,19 @@
             <Offset>68</Offset>
           </Offsets>
         </CheatEntry>
+        <CheatEntry>
+          <ID>76</ID>
+          <Description>"animation"</Description>
+          <ShowAsSigned>0</ShowAsSigned>
+          <VariableType>4 Bytes</VariableType>
+          <Address>DarkSoulsRemastered.exe + 0x1C77E50</Address>
+          <Offsets>
+            <Offset>0x80</Offset>
+            <Offset>0x48</Offset>
+            <Offset>0x68</Offset>
+            <Offset>0x68</Offset>
+          </Offsets>
+        </CheatEntry>
       </CheatEntries>
     </CheatEntry>
     <CheatEntry>
