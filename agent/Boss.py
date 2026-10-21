@@ -1,0 +1,17 @@
+from Entity import Entity
+from utils import mem_offsets
+
+
+class Boss(Entity):
+    def __init__(self, memory, base_pointer, boss_tuple):
+        self.defeat_flag = boss_tuple[1]
+        self._defeated = None
+        entity_offsets = boss_tuple[0]
+        pointer_path = f"{mem_offsets.MANAGER} {entity_offsets}"
+        super().__init__(memory, base_pointer, pointer_path)
+
+    def refresh(self):
+        super().refresh()
+        flag_address = self._resolve_field_address(self.base_pointer, self.defeat_flag)
+        flag_byte = self._read_field(flag_address, "<B")
+        self._defeated = bool(flag_byte & 0x80)
