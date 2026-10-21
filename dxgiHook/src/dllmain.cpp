@@ -20,13 +20,8 @@ HRESULT STDMETHODCALLTYPE PresentHook(
     {
         LOG("Semicolon key pressed");
     }
-    static int framecount = 0;
-    framecount++;
-
     semicolonWasDown = semicolonDown;
-    char message[128]{};
-    sprintf_s(message, "new frame, frame count: %d", framecount);
-    network->SendAndWaitForAck(message);
+    network->SendAndWaitForAck();
 
     return MethodHook<DXGIFnPointer::Present>::callOriginal(pSwapChain, SyncInterval, Flags);
 }

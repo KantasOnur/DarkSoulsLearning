@@ -2,13 +2,12 @@
 
 #include <winsock2.h>
 #include <atomic>
-#include <string>
 
 class Network
 {
 public:
     bool Start();
-    bool SendAndWaitForAck(const char* message);
+    bool SendAndWaitForAck();
 
 private:
     SOCKET m_serverSocket = INVALID_SOCKET;

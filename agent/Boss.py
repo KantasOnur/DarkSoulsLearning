@@ -3,6 +3,9 @@ from utils import mem_offsets
 
 
 class Boss(Entity):
+    _anim_frame = 0
+    _prev_animation = -1
+
     def __init__(self, memory, base_pointer, boss_tuple):
         self.defeat_flag = boss_tuple[1]
         self._defeated = None
@@ -15,3 +18,13 @@ class Boss(Entity):
         flag_address = self._resolve_field_address(self.base_pointer, self.defeat_flag)
         flag_byte = self._read_field(flag_address, "<B")
         self._defeated = bool(flag_byte & 0x80)
+
+        if self._animation == -1:
+            self._anim_frame = 0
+        elif self._prev_animation == self._animation:
+            self._anim_frame += 1
+        else:
+            self._anim_frame = 1
+        
+        self._prev_animation = self._animation
+        

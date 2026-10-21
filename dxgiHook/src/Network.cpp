@@ -1,7 +1,6 @@
 #include "pch.h"
 #include "Network.h"
 #include "Log.h"
-#include <cstring>
 
 bool Network::Start()
 {
@@ -59,7 +58,7 @@ bool Network::Start()
     return true;
 }
 
-bool Network::SendAndWaitForAck(const char* message)
+bool Network::SendAndWaitForAck()
 {
     const SOCKET client = m_clientSocket.load(std::memory_order_acquire);
     if (client == INVALID_SOCKET)
@@ -67,8 +66,9 @@ bool Network::SendAndWaitForAck(const char* message)
         return false;
     }
 
-    const int sent = send(client, message, static_cast<int>(strlen(message)), 0);
-    if (sent == SOCKET_ERROR)
+    const char signal = 1;
+    const int sent = send(client, &signal, 1, 0);
+    if (sent != 1)
     {
         LOG("send failed: %d", WSAGetLastError());
         m_clientSocket.store(INVALID_SOCKET, std::memory_order_release);
@@ -76,8 +76,8 @@ bool Network::SendAndWaitForAck(const char* message)
         return false;
     }
 
-    char buffer[1024]{};
-    const int received = recv(client, buffer, sizeof(buffer) - 1, 0);
+    char ack{};
+    const int received = recv(client, &ack, 1, 0);
     if (received == SOCKET_ERROR)
     {
         LOG("recv failed: %d", WSAGetLastError());
@@ -93,6 +93,5 @@ bool Network::SendAndWaitForAck(const char* message)
         return false;
     }
 
-    LOG("Client replied: %s", buffer);
     return true;
 }

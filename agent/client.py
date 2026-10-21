@@ -3,16 +3,17 @@ import socket
 HOST = "127.0.0.1"
 PORT = 8080
 
-def main():
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.connect((HOST, PORT))
+class Network:
+    def __init__(self):
+        self.client_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self.client_socket.connect((HOST, PORT))
         print(f"Connected to DSR at {HOST}:{PORT}")
-        while True:
-            data = s.recv(1024)
-            if not data:
-                break
-            print(data.decode("utf-8", errors="replace"))
-            s.sendall(b"done")
 
-if __name__ == "__main__":
-    main()
+    def wait_for_frame(self):
+        return bool(self.client_socket.recv(1))
+
+    def acknowledge_frame(self):
+        self.client_socket.sendall(b"\x01")
+
+    def close(self):
+        self.client_socket.close()
