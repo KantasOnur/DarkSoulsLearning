@@ -3,6 +3,48 @@ from utils import mem_offsets
 
 
 class Player(Entity):
+    ATTACK_ANIMATION_MIN = 234000
+    ATTACK_READY_FRAME = 42
+    DODGE_READY_FRAMES = {
+        680: 38,
+        700: 46,
+        701: 46,
+        702: 46,
+        703: 46,
+    }
+    _anim_frame = 0
+    _prev_animation = -1
+
     def __init__(self, memory, base_pointer):
+        self._anim_frame = 0
+        self._prev_animation = None
+        self._prev_stamina = None
         pointer_path = f"{mem_offsets.MANAGER} {mem_offsets.PLAYER}"
         super().__init__(memory, base_pointer, pointer_path)
+
+    def refresh(self):
+        super().refresh()
+        same_id_restart = (self._animation in (680, 700, 701, 702, 703)
+                           and self._animation == self._prev_animation
+                           and self._stamina is not None and self._prev_stamina is not None
+                           and self._stamina < self._prev_stamina)
+        if self._animation in (None, -1) or same_id_restart:
+            self._anim_frame = 0
+        elif self._prev_animation == self._animation:
+            self._anim_frame += 1
+        else:
+            # Match the probe: first observed frame is offset zero.
+            self._anim_frame = 0
+        self._prev_animation = self._animation
+        self._prev_stamina = self._stamina
+
+    def canAcceptInput(self):
+        if self._animation is None:
+            return False
+        ready_frame = self.DODGE_READY_FRAMES.get(self._animation)
+        if ready_frame is not None:
+            return self._anim_frame >= ready_frame
+        if self._animation >= self.ATTACK_ANIMATION_MIN:
+            return self._anim_frame >= self.ATTACK_READY_FRAME
+        # otherwise it can accept input
+        return True

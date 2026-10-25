@@ -17,7 +17,7 @@ class Boss(Entity):
         super().refresh()
         flag_address = self._resolve_field_address(self.base_pointer, self.defeat_flag)
         flag_byte = self._read_field(flag_address, "<B")
-        self._defeated = bool(flag_byte & 0x80)
+        self._defeated = bool(flag_byte & 0x80) if flag_byte is not None else None
 
         if self._animation == -1:
             self._anim_frame = 0

@@ -8,3 +8,4 @@
 *.user
 __pycache__/
 *.pyc
+/agent/tests/
