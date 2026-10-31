@@ -3,6 +3,12 @@ from utils import mem_offsets
 
 
 class Player(Entity):
+    HURT_READY_FRAMES = {
+        2016: 223,
+        2040: 121,
+        2002: 41,
+    }
+    HURT_ANIMATIONS = frozenset(HURT_READY_FRAMES)
     ATTACK_ANIMATION_MIN = 234000
     ATTACK_READY_FRAME = 42
     DODGE_READY_FRAMES = {
@@ -41,6 +47,9 @@ class Player(Entity):
     def canAcceptInput(self):
         if self._animation is None:
             return False
+        ready_frame = self.HURT_READY_FRAMES.get(self._animation)
+        if ready_frame is not None:
+            return self._anim_frame >= ready_frame
         ready_frame = self.DODGE_READY_FRAMES.get(self._animation)
         if ready_frame is not None:
             return self._anim_frame >= ready_frame

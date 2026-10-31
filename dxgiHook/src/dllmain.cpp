@@ -5,6 +5,7 @@
 #include "func_signatures.h"
 #include "func_hooks.h"
 #include "Network.h"
+#include "LoadingScreen.h"
 #include <memory>
 
 std::unique_ptr<Network> network;
@@ -15,13 +16,28 @@ HRESULT STDMETHODCALLTYPE PresentHook(
     UINT Flags)
 {
     static bool semicolonWasDown = false;
+    static bool check_loading = true;
+
     const bool semicolonDown = (GetAsyncKeyState(VK_OEM_1) & 0x8000) != 0;
     if (semicolonDown && !semicolonWasDown)
     {
         LOG("Semicolon key pressed");
     }
     semicolonWasDown = semicolonDown;
-    network->SendAndWaitForAck();
+
+    if (!(Flags & DXGI_PRESENT_TEST) && network && network->IsConnected())
+    {
+        static LoadingScreen loadingScreen;
+        const ScreenState screen = check_loading ? loadingScreen.Inspect(pSwapChain)
+                                                  : ScreenState::Gameplay;
+        char r_byte{};
+        if (network->SendAndWaitForAck(static_cast<unsigned char>(screen), r_byte))
+        {
+            // A request on the first gameplay frame must not be lost when
+            // leaving loading mode. The request is also that frame's ACK.
+            check_loading = r_byte == 2 || screen != ScreenState::Gameplay;
+        }
+    }
 
     return MethodHook<DXGIFnPointer::Present>::callOriginal(pSwapChain, SyncInterval, Flags);
 }

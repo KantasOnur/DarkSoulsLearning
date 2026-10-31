@@ -19,16 +19,25 @@ def main():
         while network.wait_for_frame():
             os.system('cls' if os.name == 'nt' else 'clear')
             state.refresh()
-            frame_reward = rewarder.calculate_reward(state)
-            if state.is_valid:
-                reward = frame_reward
-                total_reward += reward
-            state.print(reward, total_reward)
+            if state.player._health is None or state.player._health == 0: 
+                network.initiate_load_check()
+                network.acknowledge_frame()
+                continue
+
+            if network.is_loading is True or state.player.address is None:
+                print("loading", flush=True)
+                network.acknowledge_frame()
+                continue
+            if network.is_loading is None:
+                print("frame capture unavailable", flush=True)
+                network.acknowledge_frame()
+                continue
+
+            state.print(0, 0)
             # Withhold ACK while waiting in a valid state. Invalid states
             # acknowledge immediately so the animation can reach frame 44.
             if state.is_valid:
                 inputs = controller.getInput(state)
-                state.begin_action(inputs)
             network.acknowledge_frame()
     except KeyboardInterrupt:
         pass

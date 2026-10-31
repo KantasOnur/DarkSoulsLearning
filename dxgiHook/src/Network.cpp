@@ -58,7 +58,7 @@ bool Network::Start()
     return true;
 }
 
-bool Network::SendAndWaitForAck()
+bool Network::SendAndWaitForAck(unsigned char s_byte, char& r_byte)
 {
     const SOCKET client = m_clientSocket.load(std::memory_order_acquire);
     if (client == INVALID_SOCKET)
@@ -66,8 +66,7 @@ bool Network::SendAndWaitForAck()
         return false;
     }
 
-    const char signal = 1;
-    const int sent = send(client, &signal, 1, 0);
+    const int sent = send(client, reinterpret_cast<const char*>(&s_byte), 1, 0);
     if (sent != 1)
     {
         LOG("send failed: %d", WSAGetLastError());
@@ -76,8 +75,7 @@ bool Network::SendAndWaitForAck()
         return false;
     }
 
-    char ack{};
-    const int received = recv(client, &ack, 1, 0);
+    const int received = recv(client, &r_byte, 1, 0);
     if (received == SOCKET_ERROR)
     {
         LOG("recv failed: %d", WSAGetLastError());

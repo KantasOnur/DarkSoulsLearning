@@ -48,22 +48,18 @@ class State:
     DODGE_INPUT_FRAMES = 2
 
     def __init__(self, memory, module_base):
-        self._last_display_text = None
-        self._pending_input_frames = 0
-        self._dodge_direction = ()
         self.player = Player(memory, module_base)
         self.boss = Boss(memory, module_base, mem_offsets.ASYLUM_DEMON)
         self.prev = None
         self.is_valid = self.player.canAcceptInput()
 
-    def begin_action(self, inputs):
-        """Keep a dodge's startup and direction sampling in one transition."""
-        if inputs.SPACE:
-            # Capture the decision state before marking startup frames invalid.
-            self.prev = self.snapshot()
-            self._pending_input_frames = self.DODGE_INPUT_FRAMES
-            self._dodge_direction = tuple(key for key in "WASD" if getattr(inputs, key))
-            self.is_valid = False
+    # def begin_action(self, inputs):
+    #     """Keep a dodge's startup and direction sampling in one transition."""
+    #     if inputs.SPACE:
+    #         # Capture the decision state before marking startup frames invalid.
+    #         self.prev = self.snapshot()
+    #         self._pending_input_frames = self.DODGE_INPUT_FRAMES
+    #         self.is_valid = False
 
     def snapshot(self):
         """Copy observed values without retaining live entities or memory handles."""
@@ -76,8 +72,8 @@ class State:
     def __str__(self):
         output = {
                 "is_valid": self.is_valid,
-                "pending_input_frames": self._pending_input_frames,
-                "dodge_direction": self._dodge_direction,
+                # "pending  rames": self._pending_input_frames,
+                # "dodge_direction": self._dodge_direction,
                 "input_status": "Waiting for keyboard or left click" if self.is_valid else "Advancing automatically",
                 "player": {
                     "position": self.player._position,
@@ -104,11 +100,8 @@ class State:
         output = (f"{self}\n"
                   f"Reward: {reward} ({status})\n"
                   f"Total score: {total_reward}")
-        # Complete blocks work in terminals and redirected logs without cursor
-        # movement, clipping, or overwriting wrapped lines.
-        if output != self._last_display_text:
-            print(output, end="\n\n", flush=True)
-            self._last_display_text = output
+
+        print(output, end="\n\n", flush=True)
 
     def refresh(self):
         # Save the outgoing valid state before the live objects are mutated.
@@ -117,12 +110,5 @@ class State:
             self.prev = self.snapshot()
         self.player.refresh()
         self.boss.refresh()
-        if self._pending_input_frames > 0:
-            # ACK both frames without choosing again, including the second
-            # frame where the game reads the held movement direction.
-            self._pending_input_frames -= 1
-            self.is_valid = False
-        else:
-            self.is_valid = self.player.canAcceptInput()
-            if self.is_valid:
-                self._dodge_direction = ()
+
+        self.is_valid = self.player.canAcceptInput()
