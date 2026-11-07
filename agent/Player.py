@@ -1,3 +1,6 @@
+import math
+import struct
+
 from Entity import Entity
 from utils import mem_offsets
 
@@ -57,3 +60,19 @@ class Player(Entity):
             return self._anim_frame >= self.ATTACK_READY_FRAME
         # otherwise it can accept input
         return True
+
+    def setPosition(self, position: tuple[float, float, float]) -> None:
+        """Write (x, y, z) to the player's current position in game memory."""
+        if position is None or len(position) != 3:
+            raise ValueError("Position must contain three coordinates (x, y, z).")
+        coordinates = tuple(float(value) for value in position)
+        if not all(math.isfinite(value) for value in coordinates):
+            raise ValueError("Position coordinates must be finite.")
+        data = struct.pack("<3f", *coordinates)
+        address = self._resolve_pointer_chain(self.base_pointer, self.pointer_path)
+        position_address = self._resolve_field_address(address, mem_offsets.POSITION)
+        if position_address is None:
+            raise RuntimeError("Cannot set position while the player position is unavailable.")
+        self.memory.write(position_address, data)
+        self.address = address
+        self._position = struct.unpack("<3f", data)

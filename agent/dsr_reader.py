@@ -3,6 +3,8 @@ from client import Network
 from state import State
 from Controller import PlayerController
 from Rewarder import Rewarder
+from Event import TeleportArena
+
 import os
 def main():
     pid, module_base = proc_utils.find_game()
@@ -15,6 +17,8 @@ def main():
     rewarder = Rewarder()
     reward = 0
     total_reward = 0
+    events = []
+    next_display = 0.0
     try:
         while network.wait_for_frame():
             os.system('cls' if os.name == 'nt' else 'clear')
@@ -22,6 +26,8 @@ def main():
             if state.player._health is None or state.player._health == 0: 
                 network.initiate_load_check()
                 network.acknowledge_frame()
+                if not events:
+                    events.append(TeleportArena(state))
                 continue
 
             if network.is_loading is True or state.player.address is None:
@@ -32,6 +38,9 @@ def main():
                 print("frame capture unavailable", flush=True)
                 network.acknowledge_frame()
                 continue
+
+            while events:
+                events.pop().handle()
 
             state.print(0, 0)
             # Withhold ACK while waiting in a valid state. Invalid states

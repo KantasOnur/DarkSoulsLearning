@@ -6,11 +6,11 @@ class Boss(Entity):
     _anim_frame = 0
     _prev_animation = -1
 
-    def __init__(self, memory, base_pointer, boss_tuple):
-        self.defeat_flag = boss_tuple[1]
+    def __init__(self, memory, base_pointer, definition: mem_offsets.BossDefinition):
+        self.arena = definition.arena
+        self.defeat_flag = definition.defeat_flag
         self._defeated = None
-        entity_offsets = boss_tuple[0]
-        pointer_path = f"{mem_offsets.MANAGER} {entity_offsets}"
+        pointer_path = f"{mem_offsets.MANAGER} {definition.offsets}"
         super().__init__(memory, base_pointer, pointer_path)
 
     def refresh(self):

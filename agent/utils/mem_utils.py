@@ -12,14 +12,20 @@ class ProcessMemory:
             ctypes.c_size_t, ctypes.POINTER(ctypes.c_size_t),
         ]
         kernel32.ReadProcessMemory.restype = wintypes.BOOL
+        kernel32.WriteProcessMemory.argtypes = [
+            wintypes.HANDLE, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_size_t, ctypes.POINTER(ctypes.c_size_t),
+        ]
+        kernel32.WriteProcessMemory.restype = wintypes.BOOL
         kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
         kernel32.CloseHandle.restype = wintypes.BOOL
 
         self.kernel32 = kernel32
-        # PROCESS_VM_READ | PROCESS_QUERY_LIMITED_INFORMATION
-        self.handle = kernel32.OpenProcess(0x10 | 0x1000, False, pid)
+        # PROCESS_VM_READ | PROCESS_VM_WRITE | PROCESS_VM_OPERATION |
+        # PROCESS_QUERY_LIMITED_INFORMATION
+        self.handle = kernel32.OpenProcess(0x10 | 0x20 | 0x08 | 0x1000, False, pid)
         if not self.handle:
-            raise OSError(ctypes.get_last_error(), "Could not open the game for reading.")
+            raise OSError(ctypes.get_last_error(), "Could not open the game for reading and writing.")
 
     def read(self, address, size):
         buffer = ctypes.create_string_buffer(size)
@@ -30,6 +36,15 @@ class ProcessMemory:
         if not ok or bytes_read.value != size:
             raise OSError(ctypes.get_last_error(), f"Could not read memory at 0x{address:X}.")
         return buffer.raw
+
+    def write(self, address, data: bytes):
+        buffer = ctypes.create_string_buffer(data, len(data))
+        bytes_written = ctypes.c_size_t()
+        ok = self.kernel32.WriteProcessMemory(
+            self.handle, ctypes.c_void_p(address), buffer, len(data), ctypes.byref(bytes_written)
+        )
+        if not ok or bytes_written.value != len(data):
+            raise OSError(ctypes.get_last_error(), f"Could not write memory at 0x{address:X}.")
 
     def pointer(self, address):
         value = struct.unpack("<Q", self.read(address, 8))[0]
