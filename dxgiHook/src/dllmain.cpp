@@ -83,7 +83,10 @@ DWORD WINAPI MainThread(LPVOID lpParam)
 
 	Hook<DXGIFnPointer::CreateDXGIFactory>::install(CreateDXGIFactoryHook);
 
-    network->Start();
+    if (network->Start())
+    {
+        network->AcceptLoop();
+    }
     // MessageBox(NULL, TEXT("Proxy loaded"), TEXT("Success"), 0);
 
     return 0;

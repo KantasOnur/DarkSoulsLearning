@@ -43,19 +43,32 @@ bool Network::Start()
         return false;
     }
 
-    LOG("Network server listening on 127.0.0.1:8080; waiting for Python client");
-    m_clientSocket.store(accept(m_serverSocket, nullptr, nullptr), std::memory_order_release);
-    if (m_clientSocket.load(std::memory_order_acquire) == INVALID_SOCKET)
-    {
-        LOG("accept failed: %d", WSAGetLastError());
-        closesocket(m_serverSocket);
-        m_serverSocket = INVALID_SOCKET;
-        WSACleanup();
-        return false;
-    }
-
-    LOG("Python client connected");
+    LOG("Network server listening on 127.0.0.1:8080");
     return true;
+}
+
+void Network::AcceptLoop()
+{
+    // Serve one client at a time; after it disconnects, wait for the next one so
+    // Python scripts can be restarted without restarting the game.
+    for (;;)
+    {
+        LOG("Waiting for Python client");
+        const SOCKET client = accept(m_serverSocket, nullptr, nullptr);
+        if (client == INVALID_SOCKET)
+        {
+            LOG("accept failed: %d", WSAGetLastError());
+            Sleep(1000);
+            continue;
+        }
+
+        LOG("Python client connected");
+        m_clientSocket.store(client, std::memory_order_release);
+        while (IsConnected())
+        {
+            Sleep(100);
+        }
+    }
 }
 
 bool Network::SendAndWaitForAck(unsigned char s_byte, char& r_byte)
