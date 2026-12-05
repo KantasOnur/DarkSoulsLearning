@@ -24,6 +24,8 @@ add_library(dxgiHook SHARED
     src/Network.cpp
     src/LoadingScreen.cpp
     src/LoadingScreen.h
+    src/GameClock.cpp
+    src/GameClock.h
     dxgiHook.def
 )
 target_compile_features(dxgiHook PRIVATE cxx_std_17)

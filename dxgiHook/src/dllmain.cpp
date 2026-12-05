@@ -6,6 +6,7 @@
 #include "func_hooks.h"
 #include "Network.h"
 #include "LoadingScreen.h"
+#include "GameClock.h"
 #include <memory>
 
 std::unique_ptr<Network> network;
@@ -33,10 +34,22 @@ HRESULT STDMETHODCALLTYPE PresentHook(
         char r_byte{};
         if (network->SendAndWaitForAck(static_cast<unsigned char>(screen), r_byte))
         {
+            // Reply byte: bits 0-1 the ACK (1, or 2 to request loading checks),
+            // bits 2-7 the game speed (0 = keep the current speed).
+            const unsigned char reply = static_cast<unsigned char>(r_byte);
+            GameClock::SetSpeed(reply >> 2);
             // A request on the first gameplay frame must not be lost when
             // leaving loading mode. The request is also that frame's ACK.
-            check_loading = r_byte == 2 || screen != ScreenState::Gameplay;
+            check_loading = (reply & 3) == 2 || screen != ScreenState::Gameplay;
         }
+    }
+    if (!network || !network->IsConnected())
+    {
+        GameClock::SetSpeed(1);  // nobody driving: back to real time
+    }
+    if (GameClock::Speed() > 1)
+    {
+        SyncInterval = 0;  // vsync would cap the frame rate at the monitor's
     }
 
     return MethodHook<DXGIFnPointer::Present>::callOriginal(pSwapChain, SyncInterval, Flags);
@@ -77,6 +90,7 @@ DWORD WINAPI MainThread(LPVOID lpParam)
 {
     
 	Log::init();
+    GameClock::Install();
     network = std::make_unique<Network>();
 
 	DXGIDLL* dxgi = new DXGIDLL();
