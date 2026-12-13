@@ -10,6 +10,8 @@ the game pauses whenever the agent cannot send input.
 Start the game with the hook, load the save, focus the game window, then:
     python agent/train.py                 # train (resumes from the latest checkpoint)
     python agent/train.py --play          # run the trained policy without learning
+    python agent/train.py --eval 20       # 20 fights, most likely action, then report the win rate
+    python agent/train.py --checkpoint best   # resume (or --eval) from the best checkpoint
     python agent/train.py --action-test   # press some inputs and print the animations
 Stop with Ctrl+C; a checkpoint is saved on exit.
 """
@@ -18,7 +20,7 @@ import argparse
 import csv
 import os
 import time
-from datetime import datetime
+from collections import deque
 from pathlib import Path
 
 import torch
@@ -31,6 +33,7 @@ from Event import EnterFogGate, TeleportArena
 from Observation import AnimationVocabulary, ObservationEncoder
 from Rewarder import Rewarder
 from VirtualKeyboard import VirtualKeyboard
+from Visualizer import Visualizer
 from client import Network
 from ppo import PPO, PPOConfig, config_from
 from state import State
@@ -54,10 +57,28 @@ def parse_args():
                         help="no per-action lines and no clearing the console between episodes")
     parser.add_argument("--trace", action="store_true",
                         help="log every episode frame to out/rl/<run>/trace/episode-N.csv")
+    parser.add_argument("--viz", action="store_true",
+                        help="open a window showing the policy network and the points it earns")
     parser.add_argument("--speed", type=int, default=SPEED,
                         help="run the game this many times faster than real time (1 = normal)")
-    parser.add_argument("--rollout", type=int, default=2048, help="decisions per PPO update")
-    return parser.parse_args()
+    # 4096: ~6 fights per update at ~650 decisions a fight (2048 held 2 once the
+    # agent decided every frame during boss attacks, and updates got noisy).
+    parser.add_argument("--rollout", type=int, default=4096, help="decisions per PPO update")
+    parser.add_argument("--eval", type=int, metavar="FIGHTS",
+                        help="no learning, most likely action, at --speed; stop after FIGHTS fights "
+                             "and report the win rate")
+    parser.add_argument("--checkpoint", choices=("latest", "best"), default="latest",
+                        help="which checkpoint to load (best: highest win rate over BEST_WINDOW fights)")
+    args = parser.parse_args()
+    if args.eval:
+        args.play = args.deterministic = True
+    return args
+
+
+# best.pt is saved whenever the last BEST_WINDOW fights set a record: most wins,
+# then most boss damage. Return is not compared: it changes whenever the reward
+# does, wins and damage do not.
+BEST_WINDOW = 20
 
 
 class Checkpoints:
@@ -65,65 +86,35 @@ class Checkpoints:
         self.dir = ROOT / "out" / "rl" / run
         self.dir.mkdir(parents=True, exist_ok=True)
         self.latest = self.dir / "latest.pt"
+        self.best = self.dir / "best.pt"
 
-    def save(self, agent, encoder, maxes, progress):
+    def save(self, agent, encoder, maxes, progress, path=None):
+        path = path or self.latest
         data = {**agent.state_dict(), "vocab": encoder.vocab.ids(), "maxes": maxes,
                 "progress": progress, "actions": ACTION_NAMES}
-        tmp = self.latest.with_suffix(".tmp")
+        tmp = path.with_suffix(".tmp")
         torch.save(data, tmp)
-        tmp.replace(self.latest)
+        tmp.replace(path)
 
-    def load(self):
-        if not self.latest.exists():
-            return None
-        data = torch.load(self.latest, weights_only=False)
+    def _read(self, path):
+        data = torch.load(path, weights_only=False)
         if tuple(data.get("actions", ())) != ACTION_NAMES:
-            raise RuntimeError(f"{self.latest} was trained with different actions; use --fresh.")
+            raise RuntimeError(f"{path} was trained with different actions; use --fresh.")
         return data
 
-
-class EpisodeLog:
-    FIELDS = ("time", "episode", "decisions", "frames", "return", "boss_damage", "player_damage",
-              "missed_attacks", "failed_dodges", "needless_dodges", "dodges", "rolls", "exhaustions", "stalls", "hits", "avoided", "hard_avoided", "outcome")
-
-    def __init__(self, path):
-        if path.exists():
-            with path.open(newline="", encoding="utf-8") as old:
-                reader = csv.DictReader(old)
-                rows = list(reader) if reader.fieldnames != list(self.FIELDS) else None
-            if rows is not None:  # older columns: rewrite with the current header
-                with path.open("w", newline="", encoding="utf-8") as new:
-                    writer = csv.DictWriter(new, fieldnames=self.FIELDS, extrasaction="ignore")
-                    writer.writeheader()
-                    writer.writerows(rows)
-        new = not path.exists()
-        self.file = path.open("a", newline="", encoding="utf-8")
-        self.writer = csv.DictWriter(self.file, fieldnames=self.FIELDS)
-        if new:
-            self.writer.writeheader()
-
-    def write(self, **row):
-        self.writer.writerow({"time": datetime.now().isoformat(timespec="seconds"), **row})
-        self.file.flush()
-
-
-class AttackLog:
-    """One row per boss attack animation per episode: avoided, and hits by what the player was doing."""
-
-    FIELDS = ("time", "episode", "animation", "avoided", "hit_attacking", "hit_rolling", "hit_other")
-
-    def __init__(self, path):
-        new = not path.exists()
-        self.file = path.open("a", newline="", encoding="utf-8")
-        self.writer = csv.writer(self.file)
-        if new:
-            self.writer.writerow(self.FIELDS)
-
-    def write(self, episode, stats):
-        now = datetime.now().isoformat(timespec="seconds")
-        for anim, s in sorted(stats.items()):
-            self.writer.writerow((now, episode, anim, s["avoided"], s["attacking"], s["rolling"], s["other"]))
-        self.file.flush()
+    def load(self, which="latest"):
+        path = self.best if which == "best" else self.latest
+        if not path.exists():
+            if which == "best":
+                raise SystemExit(f"No checkpoint at {path} yet.")
+            return None
+        data = self._read(path)
+        data["path"] = path
+        if which == "best" and self.latest.exists():
+            # Keep counting episodes and updates from where the run is, and keep
+            # the record to beat, so the log does not repeat episode numbers.
+            data["progress"] = {**data["progress"], **self._read(self.latest)["progress"]}
+        return data
 
 
 FOCUS_WAIT_SECONDS = 0.5
@@ -200,9 +191,9 @@ class Trainer:
         self.rewarder = Rewarder()
         self.speed_guard = SpeedGuard(network)
         self.wins = 0
+        self.fights = 0  # fights finished this session
+        self.done = False  # --eval ran its fights
         self._boss_revive_notice = False
-        self.log = EpisodeLog(checkpoints.dir / "episodes.csv")
-        self.attack_log = AttackLog(checkpoints.dir / "boss_attacks.csv")
         self.in_episode = False
         self.trace = None
         self.last_lines = []  # previous episode summary and update, kept across the clear
@@ -309,21 +300,15 @@ class Trainer:
         boss_damage = (ep["boss"] or 0) - (self.state.boss._health or 0)
         player_damage = (ep["player"] or 0) - (self.state.player._health or 0)
         counts = self.rewarder.actions.counts
-        self.log.write(episode=self.progress["episodes"], decisions=ep["decisions"], frames=ep["frames"],
-                       **{"return": round(ep["return"], 3)}, boss_damage=boss_damage,
-                       player_damage=player_damage, **counts, outcome=outcome)
         summary = (f"episode {self.progress['episodes']}: {outcome}, return {ep['return']:.2f}, "
                    f"boss damage {boss_damage}/{self.rewarder.max_boss_health}, "
                    f"{ep['decisions']} decisions, {ep['frames'] / 60:.1f}s, hits {counts['hits']}, "
-                   f"missed attacks {counts['missed_attacks']}, failed dodges {counts['failed_dodges']}, "
-                   f"needless dodges {counts['needless_dodges']}, dodges {counts['dodges']}, "
-                   f"rolls {counts['rolls']}, exhaustions {counts['exhaustions']}, "
+                   f"missed attacks {counts['missed_attacks']}, exhaustions {counts['exhaustions']}, "
                    f"stall penalties {counts['stalls']}, attacks avoided {counts['avoided']}, "
-                   f"hard attacks avoided {counts['hard_avoided']}")
+                   f"traded hits {counts['traded_hits']}")
         print(summary, flush=True)
         self.last_lines.append(summary)
         stats = self.rewarder.actions.attack_stats
-        self.attack_log.write(self.progress["episodes"], stats)
         if stats:
             line = "boss attacks: " + "; ".join(
                 f"{anim} avoided {s['avoided']}, hit {s['attacking'] + s['rolling'] + s['other']}"
@@ -331,9 +316,39 @@ class Trainer:
                 for anim, s in sorted(stats.items(), key=lambda item: -sum(item[1].values())))
             print(line, flush=True)
             self.last_lines.append(line)
+        if outcome != "interrupted":
+            self.fights += 1
+            self.wins += outcome == "won"
+            self.track_best(outcome == "won", boss_damage / max(self.rewarder.max_boss_health, 1))
+        if self.args.eval and self.fights >= self.args.eval:
+            print(f"evaluation: won {self.wins} of {self.fights} fights "
+                  f"({100 * self.wins / self.fights:.0f}%)", flush=True)
+            self.done = True
+            return
         # Learn between fights, while the player is dead.
         if not self.args.play and len(self.controller.buffer) >= self.args.rollout:
             self.learn(0.0)
+
+    def track_best(self, won, boss_damage):
+        """Save best.pt when the last BEST_WINDOW fights beat the best window so far."""
+        if self.args.play:
+            return
+        recent = self.progress.setdefault("recent", [])
+        recent.append([int(won), round(boss_damage, 4)])
+        del recent[:-BEST_WINDOW]
+        if len(recent) < BEST_WINDOW:
+            return
+        score = [sum(r[0] for r in recent), round(sum(r[1] for r in recent) / BEST_WINDOW, 4)]
+        best = self.progress.get("best")
+        if best is not None and score <= best:
+            return
+        self.progress["best"] = score
+        self.checkpoints.save(self.agent, self.controller.encoder, self.controller.maxes,
+                              self.progress, self.checkpoints.best)
+        line = (f"best checkpoint: {score[0]}/{BEST_WINDOW} wins, {100 * score[1]:.0f}% boss damage "
+                f"on average (episode {self.progress['episodes']})")
+        print(line, flush=True)
+        self.last_lines.append(line)
 
     def learn(self, last_value):
         self.keyboard.release_all()
@@ -362,7 +377,7 @@ class Trainer:
         if teleport and state.player._health:
             state.player.kill()  # a teleport only sticks on the first frame after a respawn
 
-        while network.wait_for_frame():
+        while not self.done and network.wait_for_frame():
             self.speed_guard.frame()
             state.refresh()
             self.rewarder.observe(state)
@@ -428,8 +443,9 @@ class Trainer:
                 self.trace_frame(state)
             if self.rewarder.is_boss_dead(state):
                 self.finish_episode(frames, "won")
-                self.wins += 1
-                line = f"Asylum Demon defeated! ({self.wins} wins this session)"
+                if self.done:
+                    break
+                line = f"Asylum Demon defeated! ({self.wins} of {self.fights} fights this session)"
                 print(line, flush=True)
                 self.last_lines.append(line)
                 self.save()
@@ -496,7 +512,7 @@ def action_test(network, state, keyboard):
 def main():
     args = parse_args()
     checkpoints = Checkpoints(args.run)
-    saved = None if args.fresh else checkpoints.load()
+    saved = None if args.fresh else checkpoints.load(args.checkpoint)
     if args.play and saved is None:
         raise SystemExit(f"No checkpoint at {checkpoints.latest}; train first.")
 
@@ -505,7 +521,7 @@ def main():
     keyboard = VirtualKeyboard(pid)
     network = None
     try:
-        network = Network(speed=1 if args.play else args.speed)
+        network = Network(speed=1 if args.play and not args.eval else args.speed)
         state = State(memory, module_base)
         if args.action_test:
             action_test(network, state, keyboard)
@@ -516,12 +532,14 @@ def main():
         maxes = saved["maxes"] if saved else {"player_hp": 1, "player_stamina": 1, "boss_hp": 1}
         progress = {"episodes": 0, "decisions": 0, "updates": 0}
         if saved:
-            agent.load_state_dict(saved)
+            added = agent.load_state_dict(saved)
             progress.update(saved["progress"])
-            print(f"Resumed from {checkpoints.latest} ({progress['updates']} updates, "
+            print(f"Resumed from {saved['path']} ({progress['updates']} updates, "
                   f"{progress['episodes']} episodes)", flush=True)
         controller = AgentController(agent, encoder, maxes, learning=not args.play,
                                      deterministic=args.deterministic)
+        if args.viz:
+            controller.viz = Visualizer(agent.model, ACTION_NAMES)
         trainer = Trainer(args, network, state, keyboard, controller, agent, checkpoints, progress)
         trainer.equipment = Equipment(memory, module_base)
         trainer.repair_equipment()  # also finds the weapon params once, before the game is held

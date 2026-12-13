@@ -163,5 +163,30 @@ class PPO:
                 "config": asdict(self.config)}
 
     def load_state_dict(self, data):
-        self.model.load_state_dict(data["model"])
-        self.optimizer.load_state_dict(data["optimizer"])
+        """Load a checkpoint; one saved with fewer observation features is widened.
+
+        New features are appended to the observation (before the animation
+        embedding in the network input), so the first layer of each head gets
+        zero-weight columns for them: the loaded network acts exactly as it did
+        and learns to use the new inputs. Adam's moments no longer match those
+        layers, so the optimizer starts fresh then. Returns the number of
+        features added.
+        """
+        model = dict(data["model"])
+        added = 0
+        for head in ("policy", "value"):
+            key = f"{head}.0.weight"
+            weight, current = model[key], self.model.state_dict()[key]
+            added = current.shape[1] - weight.shape[1]
+            if added < 0:
+                raise RuntimeError("The checkpoint has more observation features than the encoder.")
+            if added:
+                old_obs = weight.shape[1] - self.config.anim_embed
+                wide = torch.zeros_like(current)
+                wide[:, :old_obs] = weight[:, :old_obs]
+                wide[:, old_obs + added:] = weight[:, old_obs:]
+                model[key] = wide
+        self.model.load_state_dict(model)
+        if not added:
+            self.optimizer.load_state_dict(data["optimizer"])
+        return added

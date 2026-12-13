@@ -28,6 +28,17 @@ class AnimationVocabulary:
         return sorted(self.index, key=self.index.get)
 
 
+def player_in_boss_frame(player_position, boss_position, boss_rotation):
+    """The player's offset from the boss in metres: (ahead of it, to its side).
+
+    Measured in game: facing angle r points along (-sin r, -cos r) in (x, z).
+    """
+    dx = boss_position[0] - player_position[0]
+    dz = boss_position[2] - player_position[2]
+    return (dx * math.sin(boss_rotation) + dz * math.cos(boss_rotation),
+            dx * math.cos(boss_rotation) - dz * math.sin(boss_rotation))
+
+
 def _player_anim_category(anim):
     if anim is None:
         return 4
@@ -44,12 +55,16 @@ class ObservationEncoder:
     """Turn live game values into a fixed-size float vector plus a boss animation index."""
 
     BASE_FEATURES = 26
+    # Added after the previous-action one-hot, so a checkpoint trained without
+    # them loads with zero weights for them (PPO.load_state_dict widens it).
+    EXTRA_FEATURES = 5
 
     def __init__(self, n_actions, arena, vocab=None):
         self.n_actions = n_actions
         self.arena = arena
         self.vocab = vocab or AnimationVocabulary()
-        self.size = self.BASE_FEATURES + n_actions
+        self.extra = self.BASE_FEATURES + n_actions
+        self.size = self.extra + self.EXTRA_FEATURES
 
     def encode(self, state, maxes, prev_action, prev_boss_position):
         p, b = state.player, state.boss
@@ -86,6 +101,17 @@ class ObservationEncoder:
             if prev_boss_position is not None:
                 f[25] = math.hypot(b._position[0] - prev_boss_position[0],
                                    b._position[2] - prev_boss_position[2]) / 2.0
+            # The player in the boss's frame (ahead of it, to its side): which side
+            # of the boss the player is on decides whether a sweep reaches them.
+            e = self.extra
+            ahead, side = player_in_boss_frame(p._position, b._position, brot)
+            f[e], f[e + 1] = ahead / 10.0, side / 10.0
+            # The boss's movement over the last frame in the player's frame (m/s / 5:
+            # ~0.6 walking), and how fast it turns (rad/s / pi).
+            vx, vz = b._velocity
+            f[e + 2] = max(-3.0, min(3.0, (-vx * math.sin(prot) - vz * math.cos(prot)) * 60 / 5.0))
+            f[e + 3] = max(-3.0, min(3.0, (-vx * math.cos(prot) + vz * math.sin(prot)) * 60 / 5.0))
+            f[e + 4] = max(-3.0, min(3.0, b._turn * 60 / math.pi))
         if prev_action is not None:
             f[self.BASE_FEATURES + prev_action] = 1.0
         return f, self.vocab(b._animation)

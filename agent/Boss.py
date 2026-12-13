@@ -1,3 +1,5 @@
+import math
+
 from Entity import Entity
 from utils import mem_offsets
 
@@ -5,6 +7,10 @@ from utils import mem_offsets
 class Boss(Entity):
     _anim_frame = 0
     _prev_animation = -1
+    _prev_position = None
+    _prev_rotation = None
+    _velocity = (0.0, 0.0)  # (x, z) metres moved since the last frame
+    _turn = 0.0             # radians turned since the last frame, in [-pi, pi)
 
     def __init__(self, memory, base_pointer, definition: mem_offsets.BossDefinition):
         self.arena = definition.arena
@@ -38,4 +44,17 @@ class Boss(Entity):
             self._anim_frame = 1
         
         self._prev_animation = self._animation
+
+        # Movement and turning over the last frame: a boss turning towards the
+        # player or stepping in is a cue for which attack comes and where.
+        position, rotation = self._position, self._rotation
+        if position is not None and self._prev_position is not None:
+            self._velocity = (position[0] - self._prev_position[0], position[2] - self._prev_position[2])
+        else:
+            self._velocity = (0.0, 0.0)
+        if rotation is not None and self._prev_rotation is not None:
+            self._turn = (rotation - self._prev_rotation + math.pi) % (2 * math.pi) - math.pi
+        else:
+            self._turn = 0.0
+        self._prev_position, self._prev_rotation = position, rotation
         
