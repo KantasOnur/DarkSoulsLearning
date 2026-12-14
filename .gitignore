@@ -1,5 +1,4 @@
 /out/
-/README.md
 /.vscode/
 /.vs/
 /CMakeUserPresets.json
@@ -9,3 +8,4 @@
 __pycache__/
 *.pyc
 /agent/tests/
+*.mp4
